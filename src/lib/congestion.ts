@@ -59,6 +59,18 @@ export function sortByMostCrowded(places: Place[]): Place[] {
   });
 }
 
+// sortByMostCrowded의 반대: 단계가 낮은 순, 같으면 인구가 적은 순
+export function sortByLeastCrowded(places: Place[]): Place[] {
+  return [...places].sort((a, b) => {
+    const scoreA = levelToScore(a.level);
+    const scoreB = levelToScore(b.level);
+
+    return scoreA - scoreB
+      ? scoreA - scoreB
+      : a.population.max - b.population.max;
+  });
+}
+
 type BadgeVariant = 'free' | 'normal' | 'busyish' | 'busy';
 const LEVEL_BADGE_VARIANT: Record<CongestLevel, BadgeVariant> = {
   여유: 'free',

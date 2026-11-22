@@ -4,7 +4,6 @@ import usePlaces from '@/hooks/use-places';
 import ErrorState from '@/components/panel/error-state';
 import useMapQuery from '@/hooks/use-map-query';
 import PlaceList from '@/components/panel/place-list';
-import { sortByMostCrowded } from '@/lib/congestion';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
@@ -37,8 +36,7 @@ export default function FloatingPanel() {
     );
   } else if (gu) {
     const selectedGuPlaces = data.filter((d) => d.guName === gu);
-    const sortedGuPlaces = sortByMostCrowded(selectedGuPlaces);
-    content = <PlaceList places={sortedGuPlaces} />;
+    content = <PlaceList places={selectedGuPlaces} />;
   } else {
     content = null;
   }
