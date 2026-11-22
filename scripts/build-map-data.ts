@@ -91,6 +91,29 @@ if (riverPath === null) {
   throw new Error('한강 path가 null입니다.');
 }
 
+// 자치구 안의 행정동 경계선 (확대한 자치구의 빈 땅을 나눠 보여 주는 옅은 보조선)
+// - 동을 합치지 않고 자치구별로 나누기만 한 뒤(-split), 묶음마다 동 "사이" 선만 뽑는다(-innerlines)
+//   자치구 바깥 테두리는 이미 그리므로 빠지는 게 맞다
+// - 단순화(-simplify dp interval=10m): 원래 선에서 10m 넘게 벗어나지 않는 점은 뺀다.
+//   자치구를 확대하면 화면 1px이 약 9~20m(1440×900 기준)라 10m는 1px 안팎이라 보이지 않는다.
+//   거리 기준이라 서울 전체를 넘겨도 자치구 하나씩 넘긴 것과 결과가 같다 (% 기준은 달라짐)
+// - 좌표는 소수 1자리(1단위 ≈ 37m라 최대 약 3.7m 오차)로 줄인다 (gzip 약 16KB)
+// output에 { '종로구.json': ..., '중구.json': ... }처럼 자치구 이름이 파일 이름으로 담긴다
+const dongOutput = await mapshaper.applyCommands(
+  '-i dongs.json -split sggnm -simplify dp interval=10m keep-shapes -innerlines target=* -o format=geojson gj2008',
+  { 'dongs.json': seoulGeoJson },
+);
+const toDongPath = geoPath(projection).digits(1);
+const dongLines = Object.entries(dongOutput).map(([fileName, content]) => {
+  const guName = fileName.replace('.json', '');
+  const lines: ExtendedGeometryCollection = JSON.parse(String(content));
+  const d = toDongPath(lines);
+  if (d === null) {
+    throw new Error(`${guName}의 동 경계선 path가 null입니다.`);
+  }
+  return { guName, d };
+});
+
 // 장소 -> 구 배정용 후보: 서울 25개 구 + 과천시(서울대공원). 지도용 guGeoJson과 따로 둔다 (과천시의 sido 코드는 41)
 
 const extendedDongs = korea.features.filter(
@@ -137,6 +160,7 @@ const places = placesGeoJson.features.map((f) => {
 mkdirSync('src/data/generated', { recursive: true });
 writeFileSync('src/data/generated/districts.json', JSON.stringify(districts));
 writeFileSync('src/data/generated/places.json', JSON.stringify(places));
+writeFileSync('src/data/generated/dong-lines.json', JSON.stringify(dongLines));
 writeFileSync(
   'src/data/generated/background.json',
   JSON.stringify({ river: riverPath }),
@@ -181,5 +205,11 @@ console.log(
 console.log(
   'places.json 크기:',
   statSync('src/data/generated/places.json').size,
+  'bytes',
+);
+console.log('동 경계선 자치구 수:', dongLines.length);
+console.log(
+  'dong-lines.json 크기:',
+  statSync('src/data/generated/dong-lines.json').size,
   'bytes',
 );

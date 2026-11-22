@@ -6,6 +6,7 @@ import usePlaces from '@/hooks/use-places';
 import { getGuLevels } from '@/lib/congestion';
 import type { CongestLevel } from '@/lib/place';
 import placeList from '@/data/generated/places.json';
+import dongLines from '@/data/generated/dong-lines.json';
 import { useRouter } from 'next/navigation';
 import { getMapHref, SEOUL_GRAND_PARK_CODE } from '@/lib/map-query';
 import { cn } from '@/lib/utils';
@@ -57,6 +58,7 @@ export default function SeoulMap() {
 
   const guLevels = data ? getGuLevels(data) : undefined;
   const selectedGu = districts.find((district) => district.name === gu);
+  const selectedGuDongLines = dongLines.find((line) => line.guName === gu);
   const selectedGuPlaces = placeList.filter((p) => p.guName === gu);
   const selectedPlace = selectedGuPlaces.find((p) => p.code === place);
   const { viewBox, containerRef, svgRef } = useZoomAnimation(gu);
@@ -119,6 +121,18 @@ export default function SeoulMap() {
         {/* 선택한 자치구 그리기 */}
         {selectedGu && (
           <path d={selectedGu.d} className={'fill-map-zoom-wall'} />
+        )}
+
+        {/* 선택한 자치구 안의 행정동 경계선 (빈 땅을 나눠 보여 주는 옅은 점선)
+            장소보다 먼저 그려서 장소 영역 아래에 깔리게 한다 */}
+        {selectedGuDongLines && (
+          <path
+            d={selectedGuDongLines.d}
+            fill="none"
+            strokeWidth={0.4}
+            strokeDasharray="1.5 1"
+            className="pointer-events-none stroke-map-line"
+          />
         )}
 
         {/* 선택한 자치구 내의 장소 그리기 (자치구를 넘어가는 부분은 자름) */}
