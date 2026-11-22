@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import mapshaper from 'mapshaper';
-import { geoMercator, geoPath } from 'd3-geo';
+import { geoContains, geoMercator, geoPath } from 'd3-geo';
 import type {
   ExtendedFeature,
   ExtendedFeatureCollection,
@@ -75,15 +75,38 @@ const river: ExtendedGeometryCollection = JSON.parse(
 
 const projection = geoMercator().fitSize([1000, 1000], guGeoJson);
 const toPath = geoPath(projection);
+
+// 자치구 이름을 놓을 위치: 도형 "안쪽"이 보장되는 점(-points inner).
+// 무게중심은 오목한 모양(예: 도형이 ㄷ자)이면 도형 밖에 찍힐 수 있어 쓰지 않는다.
+const labelOutput = await mapshaper.applyCommands(
+  '-i gu.json -points inner -o points.json',
+  { 'gu.json': guGeoJson },
+);
+const labelPoints: ExtendedFeatureCollection<
+  ExtendedFeature<
+    { type: 'Point'; coordinates: [number, number] },
+    { sggnm: string }
+  >
+> = JSON.parse(labelOutput['points.json'].toString());
+
 const districts = guGeoJson.features.map((f) => {
   const d = toPath(f);
   if (d === null) {
     throw new Error(`${f.properties.sggnm}의 svg path가 null입니다.`);
   }
+  const labelPoint = labelPoints.features.find(
+    (p) => p.properties.sggnm === f.properties.sggnm,
+  );
+  const projected = labelPoint && projection(labelPoint.geometry.coordinates);
+  if (!projected) {
+    throw new Error(`${f.properties.sggnm}의 이름 위치를 찾지 못했습니다.`);
+  }
   return {
     name: f.properties.sggnm,
     d,
     bbox: toPath.bounds(f),
+    // 소수 1자리면 충분 (지도 1단위 ≈ 37m)
+    label: projected.map((n) => Math.round(n * 10) / 10),
   };
 });
 const riverPath = toPath(river);
@@ -156,11 +179,107 @@ const places = placesGeoJson.features.map((f) => {
   };
 });
 
+// 확대한 자치구 안에 쓸 행정동 이름
+// - 위치는 자치구 이름과 같은 방법(-points inner). 면적(m²)은 점으로 바뀌기 전에 labelArea로 남겨 둔다
+// - 이름 위치가 장소 영역 안이면 뺀다 (장소 색 위에 다른 이름이 겹치면 헷갈림)
+// - 넓은 행정동부터 놓고, 이미 놓은 이름과 글자 상자가 겹치면 뺀다
+// - 글자 크기는 자치구마다 다르다. 확대 배율이 자치구마다 달라서(1.9~4.3배)
+//   지도 단위로 하나로 정하면 화면에서 보이는 크기가 제각각이 되기 때문
+const DONG_LABEL_PX = 11; // 1440×900 화면에서 보일 글자 크기
+const DONG_LABEL_GAP_PX = 4; // 이름 사이 최소 여백
+const REFERENCE_MAP_BOX = { width: 1080, height: 900 }; // 1440×900 화면에서 패널(360px)을 뺀 지도 상자
+
+// use-zoom-animation.ts의 getViewBox·getScale과 같은 계산 (여백 30%). 그쪽을 바꾸면 여기도 맞춘다
+function getZoomScale([[left, top], [right, bottom]]: [
+  [number, number],
+  [number, number],
+]) {
+  const width = right - left;
+  const height = bottom - top;
+  const pad = Math.max(width, height) * 0.3;
+  return Math.min(
+    REFERENCE_MAP_BOX.width / (width + pad * 2),
+    REFERENCE_MAP_BOX.height / (height + pad * 2),
+  );
+}
+
+const dongPointOutput = await mapshaper.applyCommands(
+  '-i dongs.json -each "labelArea=this.area" -points inner -o dong-points.json',
+  { 'dongs.json': seoulGeoJson },
+);
+const dongPoints: ExtendedFeatureCollection<
+  ExtendedFeature<
+    { type: 'Point'; coordinates: [number, number] },
+    { sggnm: string; adm_nm: string; labelArea: number }
+  >
+> = JSON.parse(dongPointOutput['dong-points.json'].toString());
+
+const dongLabels = districts.map((district) => {
+  const scale = getZoomScale(district.bbox);
+  const fontSize = DONG_LABEL_PX / scale; // 화면 11px이 되는 지도 단위 크기
+  const gap = DONG_LABEL_GAP_PX / scale;
+  const guPlaces = placesGeoJson.features.filter(
+    (f) => f.properties.sggnm === district.name,
+  );
+
+  const candidates = dongPoints.features
+    .filter((p) => p.properties.sggnm === district.name)
+    .filter(
+      (p) => !guPlaces.some((f) => geoContains(f, p.geometry.coordinates)),
+    )
+    .sort((a, b) => b.properties.labelArea - a.properties.labelArea);
+
+  type Box = { left: number; right: number; top: number; bottom: number };
+  const placedBoxes: Box[] = [];
+  const labels: { name: string; x: number; y: number }[] = [];
+
+  for (const p of candidates) {
+    const xy = projection(p.geometry.coordinates);
+    if (!xy) continue;
+    const [x, y] = xy;
+    // "서울특별시 종로구 사직동" → "사직동"
+    const name = p.properties.adm_nm.split(' ').at(-1) ?? '';
+    // 한글 한 글자 폭 ≈ 글자 크기로 어림잡는다 (숫자·가운뎃점은 실제로 더 좁음)
+    const halfWidth = (name.length * fontSize + gap) / 2;
+    const halfHeight = (fontSize + gap) / 2;
+    const box = {
+      left: x - halfWidth,
+      right: x + halfWidth,
+      top: y - halfHeight,
+      bottom: y + halfHeight,
+    };
+    const overlaps = placedBoxes.some(
+      (o) =>
+        box.left < o.right &&
+        o.left < box.right &&
+        box.top < o.bottom &&
+        o.top < box.bottom,
+    );
+    if (overlaps) continue;
+    placedBoxes.push(box);
+    labels.push({
+      name,
+      x: Math.round(x * 10) / 10,
+      y: Math.round(y * 10) / 10,
+    });
+  }
+
+  return {
+    guName: district.name,
+    fontSize: Math.round(fontSize * 100) / 100,
+    labels,
+  };
+});
+
 // 앱이 실제로 import해서 쓰는 결과물. 원본은 배포 서버에 없으니 이 파일을 커밋한다
 mkdirSync('src/data/generated', { recursive: true });
 writeFileSync('src/data/generated/districts.json', JSON.stringify(districts));
 writeFileSync('src/data/generated/places.json', JSON.stringify(places));
 writeFileSync('src/data/generated/dong-lines.json', JSON.stringify(dongLines));
+writeFileSync(
+  'src/data/generated/dong-labels.json',
+  JSON.stringify(dongLabels),
+);
 writeFileSync(
   'src/data/generated/background.json',
   JSON.stringify({ river: riverPath }),
@@ -212,4 +331,8 @@ console.log(
   'dong-lines.json 크기:',
   statSync('src/data/generated/dong-lines.json').size,
   'bytes',
+);
+console.log(
+  '행정동 이름 수:',
+  dongLabels.reduce((sum, gu) => sum + gu.labels.length, 0),
 );

@@ -7,6 +7,7 @@ import { getGuLevels } from '@/lib/congestion';
 import type { CongestLevel } from '@/lib/place';
 import placeList from '@/data/generated/places.json';
 import dongLines from '@/data/generated/dong-lines.json';
+import dongLabels from '@/data/generated/dong-labels.json';
 import { useRouter } from 'next/navigation';
 import { getMapHref, SEOUL_GRAND_PARK_CODE } from '@/lib/map-query';
 import { cn } from '@/lib/utils';
@@ -59,6 +60,7 @@ export default function SeoulMap() {
   const guLevels = data ? getGuLevels(data) : undefined;
   const selectedGu = districts.find((district) => district.name === gu);
   const selectedGuDongLines = dongLines.find((line) => line.guName === gu);
+  const selectedGuDongLabels = dongLabels.find((label) => label.guName === gu);
   const selectedGuPlaces = placeList.filter((p) => p.guName === gu);
   const selectedPlace = selectedGuPlaces.find((p) => p.code === place);
   const { viewBox, containerRef, svgRef } = useZoomAnimation(gu);
@@ -163,6 +165,26 @@ export default function SeoulMap() {
           <path d={selectedGu.d} fill="none" className="stroke-map-line" />
         )}
 
+        {/* 선택한 자치구 안의 행정동 이름 (장소에 덮이는 것·서로 겹치는 것은 빌드 때 이미 뺐다)
+            글자 크기는 자치구마다 화면에서 비슷하게 보이도록 빌드 때 계산한 값을 쓴다 */}
+        {selectedGuDongLabels && (
+          <g
+            aria-hidden
+            fontSize={selectedGuDongLabels.fontSize}
+            textAnchor="middle"
+            dominantBaseline="central"
+            strokeWidth={selectedGuDongLabels.fontSize * 0.2}
+            paintOrder="stroke"
+            className="pointer-events-none fill-text-faint stroke-surface-white/60"
+          >
+            {selectedGuDongLabels.labels.map((label) => (
+              <text key={label.name} x={label.x} y={label.y}>
+                {label.name}
+              </text>
+            ))}
+          </g>
+        )}
+
         {/* 선택한 장소 테두리 (옆 장소·경계선에 가리지 않게 맨 위에)
             보이는 모양은 "장소 ∩ 자치구"라서 테두리도 두 조각을 합쳐 그림 */}
         {selectedPlace && selectedGu && (
@@ -218,6 +240,31 @@ export default function SeoulMap() {
           className="stroke-blue-400"
           strokeWidth={6}
         />
+
+        {/* 자치구 이름 (서울 전체 화면에서만). 한강보다 뒤에 써서 맨 위에 그린다
+            - 흰 테두리(stroke)를 글자 뒤에 깔아(paintOrder) 경계선·한강 위에서도 읽히게 한다
+            - 글자가 클릭을 가로채지 않게 pointer-events-none (아래 자치구가 눌림) */}
+        {!gu && (
+          <g
+            aria-hidden
+            fontSize={13}
+            textAnchor="middle"
+            dominantBaseline="central"
+            strokeWidth={2.5}
+            paintOrder="stroke"
+            className="pointer-events-none fill-text-faint stroke-surface-white/60"
+          >
+            {districts.map((district) => (
+              <text
+                key={district.name}
+                x={district.label[0]}
+                y={district.label[1]}
+              >
+                {district.name}
+              </text>
+            ))}
+          </g>
+        )}
       </svg>
     </div>
   );
