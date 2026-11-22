@@ -114,6 +114,41 @@ if (riverPath === null) {
   throw new Error('한강 path가 null입니다.');
 }
 
+// 서울 밖 배경(경기·인천 시·군·구). 클릭하지 않는 배경이라 path 하나로 합친다
+// - 시·군·구 코드(sgg)로 합친다. 이름(sggnm)은 경기·인천에 같은 이름이 있으면 하나로 합쳐질 수 있어서 코드를 쓴다
+// - 단순화 20m: 가장자리 자치구를 확대하면 경기 쪽도 같이 확대돼서, 50m면 서울 경계 옆에 선이 한 줄 더 보였다
+// - 서울 둘레 네모(지도 좌표 가로 -300~1300, 세로 -150~1150) 밖은 자른다.
+//   화면에 보이는 서울 밖은 좌우 100~220단위 정도다
+const OUTSIDE_BOX = { left: -300, top: -150, right: 1300, bottom: 1150 };
+const outsideDongs = korea.features.filter(
+  (f) => f.properties.sido === '41' || f.properties.sido === '28',
+);
+// 메르카토르는 지도 좌표의 네모가 경도·위도에서도 네모라서, 두 모서리만 되돌리면 된다
+const outsideWestNorth = projection.invert?.([
+  OUTSIDE_BOX.left,
+  OUTSIDE_BOX.top,
+]);
+const outsideEastSouth = projection.invert?.([
+  OUTSIDE_BOX.right,
+  OUTSIDE_BOX.bottom,
+]);
+if (!outsideWestNorth || !outsideEastSouth) {
+  throw new Error('서울 밖 배경을 자를 범위를 구하지 못했습니다.');
+}
+const [west, north] = outsideWestNorth;
+const [east, south] = outsideEastSouth;
+const outsideOutput = await mapshaper.applyCommands(
+  `-i outside.json -dissolve sgg -simplify dp interval=20m keep-shapes -clip bbox=${west},${south},${east},${north} -o outside-gu.json gj2008`,
+  { 'outside.json': { type: 'FeatureCollection', features: outsideDongs } },
+);
+const outsideGeoJson: ExtendedFeatureCollection<GuFeature> = JSON.parse(
+  outsideOutput['outside-gu.json'].toString(),
+);
+const outsidePath = geoPath(projection).digits(1)(outsideGeoJson);
+if (outsidePath === null) {
+  throw new Error('서울 밖 배경 path가 null입니다.');
+}
+
 // 자치구 안의 행정동 경계선 (확대한 자치구의 빈 땅을 나눠 보여 주는 옅은 보조선)
 // - 동을 합치지 않고 자치구별로 나누기만 한 뒤(-split), 묶음마다 동 "사이" 선만 뽑는다(-innerlines)
 //   자치구 바깥 테두리는 이미 그리므로 빠지는 게 맞다
@@ -282,7 +317,7 @@ writeFileSync(
 );
 writeFileSync(
   'src/data/generated/background.json',
-  JSON.stringify({ river: riverPath }),
+  JSON.stringify({ river: riverPath, outside: outsidePath }),
 );
 
 // 디버깅용
@@ -335,4 +370,10 @@ console.log(
 console.log(
   '행정동 이름 수:',
   dongLabels.reduce((sum, gu) => sum + gu.labels.length, 0),
+);
+console.log('서울 밖 시·군·구 수:', outsideGeoJson.features.length);
+console.log(
+  'background.json 크기:',
+  statSync('src/data/generated/background.json').size,
+  'bytes',
 );

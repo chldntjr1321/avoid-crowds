@@ -86,6 +86,14 @@ export default function SeoulMap() {
           </clipPath>
         </defs>
 
+        {/* 서울 밖 경기·인천 시·군·구 경계 (배경). 맨 먼저 그려서 서울 자치구가 위를 덮게 한다
+            면은 칠하지 않고 선만 그린다 (안쪽은 페이지 바탕색이 그대로 보임) */}
+        <path
+          d={background.outside}
+          fill="none"
+          className="pointer-events-none stroke-map-outside-line"
+        />
+
         {/* 서울 전체 그리기 + 선택하지 않은 지역 처리 로직 */}
         {districts.map((district, index) => {
           const isSelected = gu === district.name;
