@@ -317,7 +317,11 @@ writeFileSync(
 );
 writeFileSync(
   'src/data/generated/background.json',
-  JSON.stringify({ river: riverPath, outside: outsidePath }),
+  JSON.stringify({
+    river: riverPath,
+    outside: outsidePath,
+    outsideBox: OUTSIDE_BOX, // 화면에서 경기 선을 흐리게 할 범위로도 쓴다
+  }),
 );
 
 // 디버깅용

@@ -30,6 +30,14 @@ const seoulGrandPark = placeList.find(
   (place) => place.code === SEOUL_GRAND_PARK_CODE,
 );
 
+// 경기 선을 자른 네모 (빌드 스크립트의 OUTSIDE_BOX). 흐림 마스크도 이 네모에 맞춘다
+const OUTSIDE_BOX = {
+  x: background.outsideBox.left,
+  y: background.outsideBox.top,
+  width: background.outsideBox.right - background.outsideBox.left,
+  height: background.outsideBox.bottom - background.outsideBox.top,
+};
+
 const AMOUNT_OF_GU = 25;
 const SHUFFLE_STEP = 7;
 const MAX_FILL_DELAY_MS = 400;
@@ -84,6 +92,17 @@ export default function SeoulMap() {
           <clipPath id="selected-place-clip">
             {selectedPlace && <path d={selectedPlace.d} />}
           </clipPath>
+          {/* 경기 선을 서울에서 멀어질수록 흐리게 하는 마스크
+              - 마스크는 흰색인 곳만 보이고 검은색인 곳은 가려진다 (화면에 칠하는 색이 아니라 가림 정도)
+              - 네모(OUTSIDE_BOX)에 꽉 차는 타원 그라데이션: 가운데~60%는 흰색, 끝(100%)으로 갈수록 검은색
+              - 서울 가장자리가 타원의 약 63% 지점이라 서울 바로 옆 선은 진하게, 잘린 끝은 완전히 사라진다 */}
+          <radialGradient id="outside-fade-gradient">
+            <stop offset={0.6} stopColor="white" />
+            <stop offset={1} stopColor="black" />
+          </radialGradient>
+          <mask id="outside-fade" maskUnits="userSpaceOnUse" {...OUTSIDE_BOX}>
+            <rect {...OUTSIDE_BOX} fill="url(#outside-fade-gradient)" />
+          </mask>
         </defs>
 
         {/* 서울 밖 경기·인천 시·군·구 경계 (배경). 맨 먼저 그려서 서울 자치구가 위를 덮게 한다
@@ -91,6 +110,7 @@ export default function SeoulMap() {
         <path
           d={background.outside}
           fill="none"
+          mask="url(#outside-fade)"
           className="pointer-events-none stroke-map-outside-line"
         />
 
