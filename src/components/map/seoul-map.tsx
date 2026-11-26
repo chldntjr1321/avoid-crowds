@@ -13,6 +13,7 @@ import { getMapHref, SEOUL_GRAND_PARK_CODE } from '@/lib/map-query';
 import { cn } from '@/lib/utils';
 import useMapQuery from '@/hooks/use-map-query';
 import useZoomAnimation from '@/hooks/use-zoom-animation';
+import MapLegend from '@/components/map/map-legend';
 
 const LEVEL_COLOR: Record<CongestLevel, string> = {
   여유: 'fill-congestion-free',
@@ -76,7 +77,7 @@ export default function SeoulMap() {
   return (
     <div
       ref={containerRef}
-      className="h-screen w-[calc(100%-360px)] overflow-hidden"
+      className="relative h-screen w-[calc(100%-360px)] overflow-hidden"
     >
       <svg
         ref={svgRef}
@@ -294,6 +295,7 @@ export default function SeoulMap() {
           </g>
         )}
       </svg>
+      <MapLegend />
     </div>
   );
 }
