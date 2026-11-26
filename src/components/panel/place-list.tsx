@@ -87,7 +87,7 @@ export default function PlaceList({ places }: PlaceListProps) {
               {/* 줄 배경 = 혼잡도 단계 색을 옅게. 인구 수는 장소마다 면적이 달라 비교하지 않는다 */}
               <Link
                 href={placeHref}
-                className="group flex items-center gap-2.5 bg-(--bar)/40 px-2 py-3 transition-colors hover:bg-(--bar)/60 focus-visible:bg-(--bar)/60"
+                className="group flex min-h-14 items-center gap-2.5 bg-(--bar)/40 px-2 py-2.5 transition-colors hover:bg-(--bar)/60 focus-visible:bg-(--bar)/60"
                 style={rowStyle}
               >
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">
