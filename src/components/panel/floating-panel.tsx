@@ -4,6 +4,7 @@ import usePlaces from '@/hooks/use-places';
 import ErrorState from '@/components/panel/error-state';
 import useMapQuery from '@/hooks/use-map-query';
 import PlaceList from '@/components/panel/place-list';
+import PlaceRanking from '@/components/panel/place-ranking';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
@@ -38,14 +39,16 @@ export default function FloatingPanel() {
     const selectedGuPlaces = data.filter((d) => d.guName === gu);
     content = <PlaceList places={selectedGuPlaces} />;
   } else {
-    content = null;
+    content = <PlaceRanking places={data} />;
   }
 
   const backHref = place
     ? getMapHref({ gu, place: null })
     : getMapHref({ gu: null, place: null });
   const backLabel = gu && place ? `${gu} 장소 목록` : '서울 전체';
-  const panelTitle = place ? '' : (gu ?? '서울 전체');
+  const isSeoulView = !gu && !place;
+  // 자치구 화면에서만 자치구 이름을 제목으로 (장소 화면은 장소 상세가 제목을 가짐)
+  const panelTitle = place ? null : gu;
 
   return (
     <aside className="absolute top-5 right-5 bottom-5 flex w-85 flex-col gap-4 overflow-auto rounded-lg border border-border-soft bg-card p-5 shadow-panel">
@@ -62,11 +65,17 @@ export default function FloatingPanel() {
           </Link>
         </Button>
       )}
-      {panelTitle && (
-        <h2 className={gu ? 'text-xl font-extrabold' : 'text-lg font-bold'}>
-          {panelTitle}
-        </h2>
+      {/* 서울 전체 화면 */}
+      {isSeoulView && (
+        // mb-8: 패널의 기본 간격(gap-4, 16px)에 32px을 더해 아래 TOP 3 목록과 48px 띄움
+        <div className="mb-8 flex flex-col gap-1">
+          <h1 className="text-3xl font-extrabold">내향인 지도</h1>
+          <p className="text-base text-muted-foreground">
+            집이 최고지만, 나가야 한다면
+          </p>
+        </div>
       )}
+      {panelTitle && <h2 className="text-xl font-extrabold">{panelTitle}</h2>}
       <div className="flex flex-1">{content}</div>
     </aside>
   );
