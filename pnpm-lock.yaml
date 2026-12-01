@@ -41,6 +41,9 @@ importers:
       shadcn:
         specifier: ^4.23.0
         version: 4.23.0
+      suncalc:
+        specifier: ^2.1.4
+        version: 2.1.4
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
@@ -4136,6 +4139,9 @@ packages:
         optional: true
       babel-plugin-macros:
         optional: true
+
+  suncalc@2.1.4:
+    resolution: {integrity: sha512-V7oSdbSezigEpbqnNWKujDlZaE/QA/0w5IbP/vXX+eIF+EtiE8e9BkSapsOFZc84jJkI3QlklYTWtMqzj9tZQg==}
 
   supports-color@7.2.0:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
@@ -8890,6 +8896,8 @@ snapshots:
       react: 19.3.0
     optionalDependencies:
       '@babel/core': 7.29.7
+
+  suncalc@2.1.4: {}
 
   supports-color@7.2.0:
     dependencies:
