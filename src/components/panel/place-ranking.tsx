@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import type { Place } from '@/lib/place';
 import TopPlaces from '@/components/panel/top-places';
-import CrowdGround, { getCrowdCount } from '@/components/panel/crowd-ground';
+import { getCrowdCount } from '@/components/panel/crowd-ground';
+import CrowdPreview from '@/components/panel/crowd-preview';
 
 interface PlaceRankingProps {
   places: Place[];
@@ -31,7 +32,7 @@ export default function PlaceRanking({ places }: PlaceRankingProps) {
       <TopPlaces places={places} order="quiet" onPoint={handlePoint} />
       <TopPlaces places={places} order="crowded" onPoint={handlePoint} />
       <div className="mt-auto flex flex-col gap-3">
-        <CrowdGround count={crowdCount} seed={seed} />
+        <CrowdPreview count={crowdCount} seed={seed} />
         <p className="text-xs text-muted-foreground">
           * 혼잡도 단계로 먼저, 같은 단계면 인구로 정렬해요
         </p>
