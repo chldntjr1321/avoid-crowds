@@ -85,6 +85,11 @@
   --color-map-river: var(--map-river);
   --color-map-river-outside: var(--map-river-outside);
   --color-map-river-label: var(--map-river-label);
+  --color-sky-day: var(--sky-day);
+  --color-sky-night: var(--sky-night);
+  --color-sky-sun: var(--sky-sun);
+  --color-sky-moon-bright: var(--sky-moon-bright);
+  --color-sky-line: var(--sky-line);
 
   /* 패널 그림자 (tokens.md) → shadow-panel */
   --shadow-panel:
@@ -114,6 +119,7 @@
   --green-400: #7fb27f;
   --yellow-100: #f3eed2;
   --yellow-200: #ede3b4;
+  --yellow-400: #ebc55a;
   --yellow-500: #c2b064;
   --orange-50: #fbf4ea;
   --orange-100: #ebd6be;
@@ -130,6 +136,8 @@
   --blue-200: #cbd5da;
   --blue-300: #a9bbc4;
   --blue-500: #7f98a5;
+  --navy-100: #dcdeeb;
+  --skyblue-100: #d8e9f8;
 
   /* 바탕과 면 */
   --background: var(--gray-50);
@@ -188,6 +196,13 @@
   --map-river: var(--blue-100);
   --map-river-outside: var(--blue-50);
   --map-river-label: var(--blue-500);
+
+  /* 하늘 (서울 전체 화면의 해·달) */
+  --sky-day: var(--skyblue-100);
+  --sky-night: var(--navy-100);
+  --sky-sun: var(--orange-500);
+  --sky-moon-bright: var(--yellow-400);
+  --sky-line: var(--gray-0);
   /* 모양 */
   --radius: 6px;
 

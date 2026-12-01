@@ -33,6 +33,7 @@
 | `--green-400`   | `#7FB27F` |
 | `--yellow-100`  | `#F3EED2` |
 | `--yellow-200`  | `#EDE3B4` |
+| `--yellow-400`  | `#EBC55A` |
 | `--yellow-500`  | `#C2B064` |
 | `--orange-50`   | `#FBF4EA` |
 | `--orange-100`  | `#EBD6BE` |
@@ -49,6 +50,8 @@
 | `--blue-200`    | `#CBD5DA` |
 | `--blue-300`    | `#A9BBC4` |
 | `--blue-500`    | `#7F98A5` |
+| `--navy-100`    | `#DCDEEB` |
+| `--skyblue-100` | `#D8E9F8` |
 
 ## 2층 · Semantic
 
@@ -133,6 +136,16 @@
 | `--map-river-outside` | `var(--blue-50)` = `#E4EBEE`  | 서울 밖 한강 (테두리 blue-200) |
 | `--map-river-label`   | `var(--blue-500)` = `#7F98A5` | 한강 글자                      |
 
+### 하늘
+
+| 이름                | 값                               | 쓰는 곳                                                      |
+| ------------------- | -------------------------------- | ------------------------------------------------------------ |
+| `--sky-day`         | `var(--skyblue-100)` = `#D8E9F8` | 하늘 배경 (낮, 파스텔 하늘색)                                |
+| `--sky-night`       | `var(--navy-100)` = `#DCDEEB`    | 하늘 배경 (밤)                                               |
+| `--sky-sun`         | `var(--orange-500)` = `#E07A4F`  | 하늘의 해 (브랜드 색과 같은 값이지만 따로 바꿀 수 있게 분리) |
+| `--sky-moon-bright` | `var(--yellow-400)` = `#EBC55A`  | 서울 전체 화면 하늘의 달 밝은 부분                           |
+| `--sky-line`        | `var(--gray-0)` = `#FFFFFF`      | 하늘의 해·달 반원 경로 선                                    |
+
 ## 모양·글자·움직임
 
 | 항목             | 값                                                                                                                                                                                                                                                                   |
@@ -180,6 +193,7 @@
   --green-400: #7fb27f;
   --yellow-100: #f3eed2;
   --yellow-200: #ede3b4;
+  --yellow-400: #ebc55a;
   --yellow-500: #c2b064;
   --orange-50: #fbf4ea;
   --orange-100: #ebd6be;
@@ -196,6 +210,8 @@
   --blue-200: #cbd5da;
   --blue-300: #a9bbc4;
   --blue-500: #7f98a5;
+  --navy-100: #dcdeeb;
+  --skyblue-100: #d8e9f8;
 
   /* 2층: semantic */
   /* 바탕과 면 */
@@ -255,6 +271,13 @@
   --map-river: var(--blue-100);
   --map-river-outside: var(--blue-50);
   --map-river-label: var(--blue-500);
+
+  /* 하늘 (서울 전체 화면의 해·달) */
+  --sky-day: var(--skyblue-100);
+  --sky-night: var(--navy-100);
+  --sky-sun: var(--orange-500);
+  --sky-moon-bright: var(--yellow-400);
+  --sky-line: var(--gray-0);
   --radius: 6px;
 }
 
@@ -297,6 +320,11 @@
   --color-map-river: var(--map-river);
   --color-map-river-outside: var(--map-river-outside);
   --color-map-river-label: var(--map-river-label);
+  --color-sky-day: var(--sky-day);
+  --color-sky-night: var(--sky-night);
+  --color-sky-sun: var(--sky-sun);
+  --color-sky-moon-bright: var(--sky-moon-bright);
+  --color-sky-line: var(--sky-line);
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
 }
 ```
