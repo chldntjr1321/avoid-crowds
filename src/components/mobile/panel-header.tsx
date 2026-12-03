@@ -16,7 +16,8 @@ import Link from 'next/link';
 // 모바일 패널 맨 위 줄. 화면마다 보여 주는 것이 다르다
 // - 서울 전체: 제목 + 시각 (위 단계가 없고 이미 처음 화면이라 버튼 없음)
 // - 자치구: 이름·단계·장소 수·시각 + [✕] (← 도 서울 전체로 가서 ✕와 같으므로 뺌)
-// - 장소 상세: [← 자치구 이름] + [✕]. 장소 제목은 PlaceDetail 안의 것을 그대로 씀
+// - 장소 상세: [←] 장소 이름·단계 / 자치구·시각 [✕] (도안 M-4)
+//   PlaceDetail은 showHeading={false}로 제목 줄을 빼고 그린다
 export default function PanelHeader() {
   const { data } = usePlaces();
   const { gu, place } = useMapQuery();
@@ -24,23 +25,36 @@ export default function PanelHeader() {
 
   if (place) {
     // 서울대공원은 자치구 없이 장소만 있는 주소라 gu가 null일 수 있다
-    const backText = gu ?? '서울 전체';
     const backLabel = gu ? `${gu} 장소 목록으로` : '서울 전체로';
+    // 데이터를 받기 전이거나 못 찾으면 undefined → 버튼만 그린다
+    const selectedPlace = data?.find((d) => d.code === place);
+    const measuredTime = selectedPlace?.measuredAt.split(' ')[1]; // '14:05'
 
     return (
-      <div className="flex items-center justify-between">
-        {/* "← 마포구": 어디로 돌아가는지 보이게. 글자는 아래 장소 이름(20px)보다 작게
-            aria-label은 보이는 글자(마포구)를 포함해야 음성 명령으로도 누를 수 있다 */}
-        <Button
-          variant="ghost"
-          className="h-11 gap-1 px-2 text-base font-semibold"
-          asChild
-        >
-          <Link href={getMapHref({ gu, place: null })} aria-label={backLabel}>
-            <ArrowLeft className="size-5" />
-            {backText}
-          </Link>
-        </Button>
+      <div className="flex items-start gap-1">
+        <IconLink href={getMapHref({ gu, place: null })} label={backLabel}>
+          <ArrowLeft className="size-5" />
+        </IconLink>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1.5">
+          {selectedPlace && (
+            <>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h2 className="text-xl font-extrabold break-keep">
+                  {selectedPlace.name}
+                </h2>
+                <Badge variant={getBadgeVariant(selectedPlace.level)}>
+                  {selectedPlace.level}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {selectedPlace.guName} ·{' '}
+                <time dateTime={selectedPlace.measuredAt}>
+                  {`${measuredTime} 기준`}
+                </time>
+              </p>
+            </>
+          )}
+        </div>
         <IconLink href={homeHref} label="처음 화면으로">
           <X className="size-5" />
         </IconLink>
