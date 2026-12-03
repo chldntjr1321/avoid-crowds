@@ -8,7 +8,7 @@ src/
     ui/                # shadcn이 넣은 파일(button.tsx, badge.tsx…) + 두 영역 이상에서 쓰는 우리 부품
     map/               # 지도 SVG와 지도 위 부품 (seoul-map, district-layer, legend, zoom-controls…)
     panel/             # 웹 패널·모바일 시트 안 내용 (top5-list, place-list, forecast-card…)
-    mobile/            # 모바일 전용 틀 (bottom-sheet, sheet-header, sheet-min-line…)
+    mobile/            # 모바일 전용 틀 (mobile-panel, panel-header, page-dots…)
   hooks/               # React 훅 (지도 확대, 주소 상태 등)
   lib/                 # UI 없는 공통 로직
     congestion.ts      # 혼잡도 단계 ↔ 숫자, 구 평균 계산 등

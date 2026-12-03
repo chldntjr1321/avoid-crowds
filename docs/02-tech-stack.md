@@ -43,5 +43,5 @@ pnpm create next-app@latest . --ts --tailwind --eslint --app --src-dir --import-
 | 컴포넌트 | Primitive(작은 부품)는 `src/components/ui/`(shadcn 파일 + 우리 작은 부품), 조합 부품은 `src/components/{map,panel,mobile}/`. 파일 이름 kebab-case | 목록과 화면별 사용표는 `docs/design/system/DS-2`, `DS-3`. 폴더 규칙은 `06` 문서 |
 | 정렬 | shadcn ToggleGroup(type="single")에 `underline` variant 추가 ("북적 · 한적") | 키보드·스크린리더 처리가 기본 제공 |
 | 혼잡도 뱃지 | shadcn Badge에 `free / normal / busyish / busy / none` variant 추가 (별도 파일 없음) | 색만 다르고 동작이 없어서 파일을 늘릴 이유가 없음 |
-| 모바일 바텀시트 | shadcn Drawer(vaul) `snapPoints` 3단 | 끌어서 멈추는 높이를 직접 구현하지 않아도 됨 |
+| 모바일 패널 | 직접 구현: 높이는 주소에서 계산 + CSS transition, 목록 넘기기는 CSS scroll-snap (12/3, 처음엔 shadcn Drawer(vaul) `snapPoints` 3단이었음) | vaul은 관리 중단, 끌기·닫기가 필요 없는 구조라 패키지 없이 충분 (03 문서 "4. 모바일") |
 | 휠 확대 (MVP 이후) | d3-zoom | 휠·핀치·드래그·배율 제한을 한 번에. 클릭과 드래그 구분(5px) |
