@@ -14,8 +14,8 @@ import { ArrowLeft, X } from 'lucide-react';
 import Link from 'next/link';
 
 // 모바일 패널 맨 위 줄. 화면마다 보여 주는 것이 다르다
-// - 서울 전체: 제목 + 시각 (위 단계가 없고 이미 처음 화면이라 버튼 없음)
-// - 자치구: 이름·단계·장소 수·시각 + [✕] (← 도 서울 전체로 가서 ✕와 같으므로 뺌)
+// - 서울 전체: "서울 전체" / 장소 수·시각 (위 단계가 없고 이미 처음 화면이라 버튼 없음)
+// - 자치구: 이름·단계 / 장소 수·시각 + [✕] (← 도 서울 전체로 가서 ✕와 같으므로 뺌)
 // - 장소 상세: [←] 장소 이름·단계 / 자치구·시각 [✕] (도안 M-4)
 //   PlaceDetail은 showHeading={false}로 제목 줄을 빼고 그린다
 export default function PanelHeader() {
@@ -69,38 +69,32 @@ export default function PanelHeader() {
     <time dateTime={latestMeasuredAt}>{`${latestTime} 기준`}</time>
   );
 
-  if (gu) {
-    const guLevel = data ? getGuLevels(data)[gu] : undefined;
+  // 서울 전체와 자치구는 같은 두 줄 모양으로 그린다 (화면을 바꿀 때 머리 높이가 출렁이지 않게)
+  const guLevel = gu && data ? getGuLevels(data)[gu] : undefined;
 
-    return (
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-col gap-0.5 pt-2 pl-2">
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-[17px] font-bold">{gu}</h2>
-            {guLevel && (
-              <Badge variant={getBadgeVariant(guLevel)}>{guLevel}</Badge>
-            )}
-          </div>
-          {places && places.length > 0 && (
-            <p className="text-xs text-muted-foreground tabular-nums">
-              장소 {places.length}곳{timeText && <> · {timeText}</>}
-            </p>
+  return (
+    <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-col gap-0.5 pt-2 pl-2">
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-[17px] font-bold">{gu ?? '서울 전체'}</h2>
+          {guLevel && (
+            <Badge variant={getBadgeVariant(guLevel)}>{guLevel}</Badge>
           )}
         </div>
+        {/* 데이터를 받기 전에도 줄 높이(min-h-4)를 잡아 둔다 */}
+        <p className="min-h-4 text-xs text-muted-foreground tabular-nums">
+          {places && places.length > 0 && (
+            <>
+              장소 {places.length}곳{timeText && <> · {timeText}</>}
+            </>
+          )}
+        </p>
+      </div>
+      {/* 서울 전체는 이미 처음 화면이라 ✕ 없음 */}
+      {gu && (
         <IconLink href={homeHref} label="처음 화면으로">
           <X className="size-5" />
         </IconLink>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex min-h-11 items-baseline justify-between gap-2 px-2 pt-2">
-      <h2 className="text-[17px] font-bold">서울 전체</h2>
-      {timeText && (
-        <span className="text-[13px] font-medium text-muted-foreground tabular-nums">
-          {timeText}
-        </span>
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import PanelHeader from '@/components/mobile/panel-header';
 import ErrorState from '@/components/panel/error-state';
 import PlaceDetail from '@/components/panel/place-detail';
+import PagedPlaceList from '@/components/mobile/paged-place-list';
 
 // 모바일(1024px 미만) 아래 패널. 웹은 FloatingPanel
 // 높이는 주소로 정한다: 장소 상세(?place=)는 크게, 서울 전체·자치구는 반
@@ -13,7 +14,7 @@ import PlaceDetail from '@/components/panel/place-detail';
 // - %: absolute라서 가장 가까운 relative 조상(page.tsx의 main, h-dvh) 높이 기준
 export default function MobilePanel() {
   const { data, errorUpdateCount, isFetching, refetch } = usePlaces();
-  const { place } = useMapQuery();
+  const { gu, place } = useMapQuery();
   let content: React.ReactNode = null;
 
   // 불러오는 중·실패 안내는 웹 FloatingPanel과 같은 글자 (꾸민 상태 화면은 따로)
@@ -36,8 +37,15 @@ export default function MobilePanel() {
         정보를 불러오지 못했어요
       </p>
     );
+  } else if (gu) {
+    // key: 자치구가 바뀌면 목록을 새로 그려 정렬·쪽을 처음으로
+    content = (
+      <PagedPlaceList key={gu} places={data.filter((d) => d.guName === gu)} />
+    );
+  } else {
+    // 서울 전체: 121곳 중 한산한(붐비는) TOP 3, 이름 옆에 자치구
+    content = <PagedPlaceList key="seoul" places={data} limit={3} showGu />;
   }
-  // 서울 전체·자치구 목록은 다음 작업에서
 
   return (
     <aside
