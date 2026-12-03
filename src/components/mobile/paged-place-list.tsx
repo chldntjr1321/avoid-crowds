@@ -166,11 +166,20 @@ export default function PagedPlaceList({
           >
             <ChevronLeft className="size-5" />
           </Button>
+          {/* 쪽이 바뀌면 스크린리더가 알려 준다(aria-live). 눈에는 "1 / 4", 귀에는 "4쪽 중 1쪽"
+              ("1 / 4"를 그대로 두면 "1 슬래시 4"처럼 읽힐 수 있음)
+              aria-atomic: 바뀐 숫자 "2"만이 아니라 "4쪽 중 2쪽" 전체를 읽게 */}
           <span
             aria-live="polite"
+            aria-atomic
             className="min-w-12 text-center text-[13px] text-muted-foreground tabular-nums"
           >
-            {page + 1} / {pages.length}
+            <span aria-hidden>
+              {page + 1} / {pages.length}
+            </span>
+            <span className="sr-only">
+              {pages.length}쪽 중 {page + 1}쪽
+            </span>
           </span>
           <Button
             variant="ghost"

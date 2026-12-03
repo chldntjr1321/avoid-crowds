@@ -48,7 +48,10 @@ export default function MobilePanel() {
   }
 
   return (
+    // aria-label: 스크린리더의 영역 목록에서 "혼잡도 정보, 보조 영역"처럼 무슨 영역인지 들리게
+    // (id로 제목을 가리키는 aria-labelledby는 웹 패널과 id가 겹칠 수 있어서 쓰지 않음)
     <aside
+      aria-label="혼잡도 정보"
       className={cn(
         'absolute inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-lg border-t border-border-soft bg-card p-2 shadow-panel transition-[height] duration-300 ease-out motion-reduce:transition-none lg:hidden',
         place ? 'h-[82%]' : 'h-[45%]',

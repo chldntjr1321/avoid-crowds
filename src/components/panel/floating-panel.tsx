@@ -51,7 +51,11 @@ export default function FloatingPanel() {
   const panelTitle = place ? null : gu;
 
   return (
-    <aside className="absolute top-5 right-5 bottom-5 hidden w-85 flex-col gap-4 overflow-auto rounded-lg border border-border-soft bg-card p-5 shadow-panel lg:flex">
+    // aria-label: 모바일 패널(MobilePanel)과 같은 이름. 둘 중 화면에 보이는 하나만 스크린리더에 들린다
+    <aside
+      aria-label="혼잡도 정보"
+      className="absolute top-5 right-5 bottom-5 hidden w-85 flex-col gap-4 overflow-auto rounded-lg border border-border-soft bg-card p-5 shadow-panel lg:flex"
+    >
       {/* 뒤로 가기 버튼 */}
       {(gu || place) && (
         <Button
