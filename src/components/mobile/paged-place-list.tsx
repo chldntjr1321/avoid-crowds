@@ -17,9 +17,10 @@ import { cn } from '@/lib/utils';
 type SortOrder = 'quiet' | 'crowded';
 
 // 탭 버튼 두 개. 사람 적은 곳을 찾는 서비스라 모바일은 한산한 순이 먼저
+// aria-label을 따로 주지 않는다: 보이는 글자가 곧 이름이어야 음성 조작("한산한 순 눌러")이 된다
 const SORT_OPTIONS = [
-  { value: 'quiet', label: '한산한 순', ariaLabel: '한적한 곳부터 보기' },
-  { value: 'crowded', label: '붐비는 순', ariaLabel: '북적이는 곳부터 보기' },
+  { value: 'quiet', label: '한산한 순' },
+  { value: 'crowded', label: '붐비는 순' },
 ] as const;
 
 const PAGE_SIZE = 4;
@@ -43,6 +44,7 @@ export default function PagedPlaceList({
   const [sortOrder, setSortOrder] = useState<SortOrder>('quiet');
   const [page, setPage] = useState(0);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   const sortedPlaces = (
     sortOrder === 'quiet'
@@ -76,6 +78,11 @@ export default function PagedPlaceList({
       left: target * scroller.clientWidth,
       behavior: smooth && !reduceMotion ? 'smooth' : 'auto',
     });
+    // 작은 폰에서는 패널 내용 칸이 넘쳐서, 아래 ‹ › 버튼을 누르려면 내용을 내려야 한다
+    // 그 상태로 쪽만 바꾸면 새 쪽의 줄이 위로 가려져 빈 화면처럼 보이니 목록 맨 위로 올린다
+    // - 내용 칸이 안 넘치면 이미 맨 위라 아무 일도 없다
+    // - 즉시(기본값 auto): 가로 미끄러짐과 세로 smooth를 동시에 하면 브라우저가 한쪽을 멈출 수 있다
+    sectionRef.current?.scrollIntoView({ block: 'start' });
   }
 
   function handleSort(order: SortOrder) {
@@ -85,12 +92,18 @@ export default function PagedPlaceList({
   }
 
   return (
-    <section aria-label="장소 목록" className="flex flex-col gap-3">
-      {/* 세그먼트 컨트롤: 웹 PlaceList와 같은 모양. 버튼 높이를 44px로 키움 */}
+    <section
+      ref={sectionRef}
+      aria-label="장소 목록"
+      className="flex flex-col gap-3"
+    >
+      {/* 세그먼트 컨트롤: 웹 PlaceList와 같은 모양
+          회색 칸에 여백(p-1)을 두지 않고 버튼 자체를 44px(h-11)로: 회색 칸 전체가 눌리는 곳
+          캡슐은 inset-y-1로 위아래 4px 안쪽에 그려서 보이는 모양은 그대로 */}
       <div
         role="group"
         aria-label="정렬"
-        className="relative isolate grid grid-cols-2 rounded-full bg-muted p-1"
+        className="relative isolate grid grid-cols-2 rounded-full bg-muted"
       >
         <span
           aria-hidden
@@ -106,9 +119,8 @@ export default function PagedPlaceList({
             key={option.value}
             type="button"
             aria-pressed={sortOrder === option.value}
-            aria-label={option.ariaLabel}
             onClick={() => handleSort(option.value)}
-            className="h-9 rounded-full text-sm text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:font-bold aria-pressed:text-foreground"
+            className="h-11 rounded-full text-sm text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:font-bold aria-pressed:text-foreground"
           >
             {option.label}
           </button>
