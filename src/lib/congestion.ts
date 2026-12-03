@@ -106,6 +106,15 @@ export function formatPopulation({ min, max }: PopulationRange): string {
   return `약 ${formattedMin}~${formattedMax}만명`;
 }
 
+// 여러 장소 중 가장 최근 측정 시각 (장소마다 조금씩 다를 수 있음)
+// '2026-11-22 14:05' 형식이라 문자열 비교가 시간 순서와 같다. 장소가 없으면 ''
+export function getLatestMeasuredAt(places: Place[]): string {
+  return places.reduce(
+    (latest, p) => (p.measuredAt > latest ? p.measuredAt : latest),
+    '',
+  );
+}
+
 // 시각 변환 함수 ('2026-11-10 03:00' → '3시')
 export function formatHour(time: string): string {
   const splitTime = time.split(' ')[1];

@@ -5,6 +5,7 @@ import {
   formatPopulation,
   sortByMostCrowded,
   sortByLeastCrowded,
+  getLatestMeasuredAt,
 } from '@/lib/congestion';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -41,11 +42,7 @@ export default function TopPlaces({ places, order, onPoint }: TopPlacesProps) {
   const titleId = `top-${order}-title`; // aria-labelledby용, 두 목록이 겹치지 않게
   const topPlaces = sort(places).slice(0, TOP_COUNT);
   // 장소마다 측정 시각이 조금씩 다를 수 있어서 가장 최근 시각을 쓴다
-  // ('2026-11-22 14:05' 형식이라 문자열 비교가 시간 순서와 같다)
-  const latestMeasuredAt = places.reduce(
-    (latest, p) => (p.measuredAt > latest ? p.measuredAt : latest),
-    '',
-  );
+  const latestMeasuredAt = getLatestMeasuredAt(places);
   const latestTime = latestMeasuredAt.split(' ')[1]; // '14:05'
 
   return (
