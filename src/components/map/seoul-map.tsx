@@ -77,7 +77,7 @@ export default function SeoulMap() {
   return (
     <div
       ref={containerRef}
-      className="relative h-screen w-[calc(100%-360px)] overflow-hidden"
+      className="relative h-full overflow-hidden lg:w-[calc(100%-360px)]"
     >
       <svg
         ref={svgRef}

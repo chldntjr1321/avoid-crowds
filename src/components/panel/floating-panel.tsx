@@ -51,7 +51,7 @@ export default function FloatingPanel() {
   const panelTitle = place ? null : gu;
 
   return (
-    <aside className="absolute top-5 right-5 bottom-5 flex w-85 flex-col gap-4 overflow-auto rounded-lg border border-border-soft bg-card p-5 shadow-panel">
+    <aside className="absolute top-5 right-5 bottom-5 hidden w-85 flex-col gap-4 overflow-auto rounded-lg border border-border-soft bg-card p-5 shadow-panel lg:flex">
       {/* 뒤로 가기 버튼 */}
       {(gu || place) && (
         <Button
