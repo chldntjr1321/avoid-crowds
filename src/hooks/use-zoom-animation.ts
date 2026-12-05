@@ -1,19 +1,52 @@
 import districts from '@/data/generated/districts.json';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 type ViewBox = { x: number; y: number; width: number; height: number };
+type Point = { x: number; y: number };
+type BoxSize = { width: number; height: number; isMobile: boolean };
 
 const SEOUL_VIEW_BOX: ViewBox = { x: 0, y: 0, width: 1000, height: 1000 };
 
-function getViewBox(gu: string | null): ViewBox {
+// 화면의 크기가 모바일인지 아닌지를 판별하기 위한 미디어 쿼리 값.
+// Tailwind의 lg(--breakpoint-lg: 64rem)와 같은 단위로 써야 브라우저 글자 크기를 바꿔도 CSS와 어긋나지 않는다
+const DESKTOP_QUERY = '(min-width: 64rem)';
+
+// 모바일에서 보이는 처음 화면: 중구 기준 1.5배
+const MOBILE_INITIAL_GU = '중구';
+const MOBILE_INITIAL_ZOOM = 1.5;
+// 모바일 패널(MobilePanel)의 반 높이 h-[45%]와 같은 값. 지도는 패널 위 55%에 맞춘다
+const MOBILE_PANEL_RATIO = 0.45;
+
+function getGuBbox(gu: string) {
+  return districts.find((district) => district.name === gu)?.bbox;
+}
+
+function getCenter(viewBox: ViewBox): Point {
+  return {
+    x: viewBox.x + viewBox.width / 2,
+    y: viewBox.y + viewBox.height / 2,
+  };
+}
+
+// 처음 화면 자치구(MOBILE_INITIAL_GU) bbox의 가운데. 데이터에 없으면 서울 가운데
+const initialBbox = getGuBbox(MOBILE_INITIAL_GU);
+const MOBILE_INITIAL_CENTER: Point = initialBbox
+  ? {
+      x: (initialBbox[0][0] + initialBbox[1][0]) / 2,
+      y: (initialBbox[0][1] + initialBbox[1][1]) / 2,
+    }
+  : getCenter(SEOUL_VIEW_BOX);
+
+// 자치구 네모(bbox)에 여백을 더한 범위. 자치구가 없거나 못 찾으면 null
+function getPaddedGuBox(gu: string | null): ViewBox | null {
   if (!gu) {
-    return SEOUL_VIEW_BOX;
+    return null;
   }
-  const targetGu = districts.find((district) => district.name === gu);
-  if (!targetGu) {
-    return SEOUL_VIEW_BOX;
+  const bbox = getGuBbox(gu);
+  if (!bbox) {
+    return null;
   }
-  const [[left, top], [right, bottom]] = targetGu.bbox;
+  const [[left, top], [right, bottom]] = bbox;
   const width = right - left;
   const height = bottom - top;
   const pad = Math.max(width, height) * 0.3; // 자치구 및 장소 선택 시 여백 크기
@@ -26,20 +59,53 @@ function getViewBox(gu: string | null): ViewBox {
   };
 }
 
-// viewBox가 상자에 통째로 들어가는 가장 큰 배율 (지도 1단위가 화면에서 몇 px인지)
+// 웹: 자치구 범위(없으면 서울 전체)를 상자에 통째로 넣는다
+function getFitViewBox(gu: string | null): ViewBox {
+  return getPaddedGuBox(gu) ?? SEOUL_VIEW_BOX;
+}
+
+// 보여 주고 싶은 범위(viewBox)를 그릴 수 있는 영역(박스)에 잘림 없이 넣으려면 몇 배로 그려야 하는지를 리턴
 function getScale(viewBox: ViewBox, boxWidth: number, boxHeight: number) {
   const scale = Math.min(boxWidth / viewBox.width, boxHeight / viewBox.height);
 
   return scale;
 }
 
-function getCenter(viewBox: ViewBox) {
-  const center = {
-    x: viewBox.x + viewBox.width / 2,
-    y: viewBox.y + viewBox.height / 2,
-  };
+// 모바일: center가 패널 위 공간의 가운데에, zoom배로 보이는 viewBox
+// - zoom: 1배(서울 전체가 상자에 딱 들어가는 크기)의 몇 배로 볼지
+// - viewBox를 상자와 같은 비율로 만들어서 상자를 꽉 채운다 (빈 띠 없이)
+// - 보통은 viewBox 가운데가 상자 가운데에 오지만, 아래 45%를 패널이 가리므로
+//   center를 상자 위에서 27.5%(= 55% ÷ 2) 지점에 오게 viewBox를 내려 잡는다
+function getMobileViewBox(center: Point, zoom: number, box: BoxSize): ViewBox {
+  // 지도 1칸을 화면에서 몇 px로 그릴지
+  // 예) 폭 375px 폰: 서울 전체가 딱 들어가는 크기 0.375px × zoom 1.5 = 0.5625px
+  const pxPerUnit = getScale(SEOUL_VIEW_BOX, box.width, box.height) * zoom;
+  const width = box.width / pxPerUnit;
+  const height = box.height / pxPerUnit;
+  const focusY = (box.height * (1 - MOBILE_PANEL_RATIO)) / 2; // px
 
-  return center;
+  return {
+    x: center.x - width / 2,
+    y: center.y - focusY / pxPerUnit,
+    width,
+    height,
+  };
+}
+
+function getViewBox(gu: string | null, box: BoxSize | null): ViewBox {
+  if (!box?.isMobile) {
+    return getFitViewBox(gu);
+  }
+  const guBox = getPaddedGuBox(gu);
+  if (!guBox) {
+    return getMobileViewBox(MOBILE_INITIAL_CENTER, MOBILE_INITIAL_ZOOM, box);
+  }
+  // 모바일 자치구: 자치구 범위가 패널 위 공간(가로 전체 × 세로 55%)에 통째로 들어가는 배율
+  const visibleHeight = box.height * (1 - MOBILE_PANEL_RATIO);
+  const zoom =
+    getScale(guBox, box.width, visibleHeight) /
+    getScale(SEOUL_VIEW_BOX, box.width, box.height);
+  return getMobileViewBox(getCenter(guBox), zoom, box);
 }
 
 // 새 viewBox(to)가 적용된 svg를 이전 viewBox(from)처럼 보이게 되돌리는 값
@@ -62,10 +128,40 @@ function getFlipTransform(
 }
 
 export default function useZoomAnimation(gu: string | null) {
-  const viewBox = getViewBox(gu);
-  const containerRef = useRef<HTMLDivElement>(null); // 상자 크기를 잴 div
-  const svgRef = useRef<SVGSVGElement>(null); // transform을 걸 svg
+  // 서버와 첫 렌더에서는 크기를 모르니 null → 웹 방식(서울 전체, ?gu=가 있으면 그 자치구)으로 계산한다
+  // (모바일이면 화면에 보이기 전에 아래 크기 재기가 바로 바꾼다)
+  const [boxSize, setBoxSize] = useState<BoxSize | null>(null);
+  const viewBox = getViewBox(gu, boxSize);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const prevViewBoxRef = useRef(viewBox); // 바뀌기 전 viewBox
+  const prevGuRef = useRef(gu); // 바뀌기 전 gu (크기만 바뀐 건지 구분)
+
+  // 상자 크기 재기: 화면에 그리기 전에 한 번, 그 뒤 크기가 바뀔 때마다(폰 회전, 창 크기 조절)
+  // useLayoutEffect 안에서 setBoxSize를 부르면 React가 화면에 보여 주기 전에 다시 그린다
+  // → 모바일에서 웹 방식(서울 전체)이 한 프레임도 보이지 않고 처음부터 중구 1.5배로 보인다
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const measure = () => {
+      // 폭이나 높이가 0이면(아직 배치 전, 숨겨진 상태) 0으로 나누게 되니 건너뛴다
+      if (!container.clientWidth || !container.clientHeight) {
+        return;
+      }
+      setBoxSize({
+        width: container.clientWidth,
+        height: container.clientHeight,
+        isMobile: !window.matchMedia(DESKTOP_QUERY).matches,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, []);
 
   // 화면에 그리기 전에 실행 → 확대된 화면이 한 프레임도 보이지 않음
   useLayoutEffect(() => {
@@ -76,8 +172,21 @@ export default function useZoomAnimation(gu: string | null) {
     }
 
     const from = prevViewBoxRef.current;
-    const to = getViewBox(gu);
+    const to = getViewBox(gu, boxSize);
     prevViewBoxRef.current = to;
+
+    // 크기만 바뀐 경우(처음 잰 순간, 폰 회전)는 움직이지 않고 바로 바꾼다
+    // 움직이던 중이었다면 transition을 끈 채 transform을 지워 그 자리에서 멈추고,
+    // 다음 프레임에 transition을 되살린다 (켠 채로 지우면 옛 출발점에서 다시 미끄러진다)
+    if (prevGuRef.current === gu) {
+      svg.style.transition = 'none';
+      svg.style.transform = '';
+      const frameId = requestAnimationFrame(() => {
+        svg.style.transition = '';
+      });
+      return () => cancelAnimationFrame(frameId);
+    }
+    prevGuRef.current = gu;
 
     // Invert: 새 viewBox가 이미 적용된 svg를 이전 화면처럼 보이게 되돌림
     const { k, dx, dy } = getFlipTransform(
@@ -103,7 +212,7 @@ export default function useZoomAnimation(gu: string | null) {
       cancelAnimationFrame(firstFrameId);
       cancelAnimationFrame(secondFrameId);
     };
-  }, [gu]);
+  }, [gu, boxSize]);
 
   return { viewBox, containerRef, svgRef };
 }
