@@ -1,19 +1,51 @@
 import districts from '@/data/generated/districts.json';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 type ViewBox = { x: number; y: number; width: number; height: number };
+type Point = { x: number; y: number };
+type BoxSize = { width: number; height: number; isMobile: boolean };
 
 const SEOUL_VIEW_BOX: ViewBox = { x: 0, y: 0, width: 1000, height: 1000 };
 
-function getViewBox(gu: string | null): ViewBox {
+// 화면의 크기가 모바일인지 아닌지를 판별하기 위한 미디어 쿼리 값.
+const DESKTOP_QUERY = '(min-width: 1024px)';
+
+// 모바일에서 보이는 처음 화면: 용산구 기준 1.5배
+const MOBILE_INITIAL_GU = '용산구';
+const MOBILE_INITIAL_ZOOM = 1.5;
+// 모바일 패널(MobilePanel)의 반 높이 h-[45%]와 같은 값. 지도는 패널 위 55%에 맞춘다
+const MOBILE_PANEL_RATIO = 0.45;
+
+function getGuBbox(gu: string) {
+  return districts.find((district) => district.name === gu)?.bbox;
+}
+
+function getCenter(viewBox: ViewBox): Point {
+  return {
+    x: viewBox.x + viewBox.width / 2,
+    y: viewBox.y + viewBox.height / 2,
+  };
+}
+
+// 용산구 bbox의 가운데. 데이터에 없으면 서울 가운데
+const initialBbox = getGuBbox(MOBILE_INITIAL_GU);
+const MOBILE_INITIAL_CENTER: Point = initialBbox
+  ? {
+      x: (initialBbox[0][0] + initialBbox[1][0]) / 2,
+      y: (initialBbox[0][1] + initialBbox[1][1]) / 2,
+    }
+  : getCenter(SEOUL_VIEW_BOX);
+
+// 웹: 자치구 네모에 여백을 더해 상자에 통째로 넣는다
+function getFitViewBox(gu: string | null): ViewBox {
   if (!gu) {
     return SEOUL_VIEW_BOX;
   }
-  const targetGu = districts.find((district) => district.name === gu);
-  if (!targetGu) {
+  const bbox = getGuBbox(gu);
+  if (!bbox) {
     return SEOUL_VIEW_BOX;
   }
-  const [[left, top], [right, bottom]] = targetGu.bbox;
+  const [[left, top], [right, bottom]] = bbox;
   const width = right - left;
   const height = bottom - top;
   const pad = Math.max(width, height) * 0.3; // 자치구 및 장소 선택 시 여백 크기
@@ -26,20 +58,40 @@ function getViewBox(gu: string | null): ViewBox {
   };
 }
 
-// viewBox가 상자에 통째로 들어가는 가장 큰 배율 (지도 1단위가 화면에서 몇 px인지)
+// 보여 주고 싶은 범위(viewBox)를 그릴 수 있는 영역(박스)에 잘림 없이 넣으려면 몇 배로 그려야 하는지를 리턴
 function getScale(viewBox: ViewBox, boxWidth: number, boxHeight: number) {
   const scale = Math.min(boxWidth / viewBox.width, boxHeight / viewBox.height);
 
   return scale;
 }
 
-function getCenter(viewBox: ViewBox) {
-  const center = {
-    x: viewBox.x + viewBox.width / 2,
-    y: viewBox.y + viewBox.height / 2,
-  };
+// 모바일: center가 패널 위 공간의 가운데에, zoom배로 보이는 viewBox
+// - zoom: 1배(서울 전체가 상자에 딱 들어가는 크기)의 몇 배로 볼지
+// - viewBox를 상자와 같은 비율로 만들어서 상자를 꽉 채운다 (빈 띠 없이)
+// - 보통은 viewBox 가운데가 상자 가운데에 오지만, 아래 45%를 패널이 가리므로
+//   center를 상자 위에서 27.5%(= 55% ÷ 2) 지점에 오게 viewBox를 내려 잡는다
+function getMobileViewBox(center: Point, zoom: number, box: BoxSize): ViewBox {
+  // 지도 1칸을 화면에서 몇 px로 그릴지
+  // 예) 폭 375px 폰: 서울 전체가 딱 들어가는 크기 0.375px × zoom 1.5 = 0.5625px
+  const pxPerUnit = getScale(SEOUL_VIEW_BOX, box.width, box.height) * zoom;
+  const width = box.width / pxPerUnit;
+  const height = box.height / pxPerUnit;
+  const focusY = (box.height * (1 - MOBILE_PANEL_RATIO)) / 2; // px
 
-  return center;
+  return {
+    x: center.x - width / 2,
+    y: center.y - focusY / pxPerUnit,
+    width,
+    height,
+  };
+}
+
+function getViewBox(gu: string | null, box: BoxSize | null): ViewBox {
+  // 자치구를 고른 모바일 시점은 다음 작업. 지금은 웹과 같은 방식
+  if (box?.isMobile && !gu) {
+    return getMobileViewBox(MOBILE_INITIAL_CENTER, MOBILE_INITIAL_ZOOM, box);
+  }
+  return getFitViewBox(gu);
 }
 
 // 새 viewBox(to)가 적용된 svg를 이전 viewBox(from)처럼 보이게 되돌리는 값
@@ -62,10 +114,31 @@ function getFlipTransform(
 }
 
 export default function useZoomAnimation(gu: string | null) {
-  const viewBox = getViewBox(gu);
-  const containerRef = useRef<HTMLDivElement>(null); // 상자 크기를 잴 div
-  const svgRef = useRef<SVGSVGElement>(null); // transform을 걸 svg
+  // 서버와 첫 화면에서는 크기를 모르니 null → 웹 방식(서울 전체)으로 그린다
+  const [boxSize, setBoxSize] = useState<BoxSize | null>(null);
+  const viewBox = getViewBox(gu, boxSize);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const prevViewBoxRef = useRef(viewBox); // 바뀌기 전 viewBox
+  const prevGuRef = useRef(gu); // 바뀌기 전 gu (크기만 바뀐 건지 구분)
+
+  // 상자 크기 재기: 처음 붙을 때 한 번, 그 뒤 크기가 바뀔 때마다(폰 회전, 창 크기 조절)
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      setBoxSize({
+        width: container.clientWidth,
+        height: container.clientHeight,
+        isMobile: !window.matchMedia(DESKTOP_QUERY).matches,
+      });
+    });
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, []);
 
   // 화면에 그리기 전에 실행 → 확대된 화면이 한 프레임도 보이지 않음
   useLayoutEffect(() => {
@@ -76,8 +149,17 @@ export default function useZoomAnimation(gu: string | null) {
     }
 
     const from = prevViewBoxRef.current;
-    const to = getViewBox(gu);
+    const to = getViewBox(gu, boxSize);
     prevViewBoxRef.current = to;
+
+    // 크기만 바뀐 경우(처음 잰 순간, 폰 회전)는 움직이지 않고 바로 바꾼다
+    // 혹시 움직이던 중이었다면 남은 출발점(transform)을 지워 제자리로
+    if (prevGuRef.current === gu) {
+      svg.style.transition = '';
+      svg.style.transform = '';
+      return;
+    }
+    prevGuRef.current = gu;
 
     // Invert: 새 viewBox가 이미 적용된 svg를 이전 화면처럼 보이게 되돌림
     const { k, dx, dy } = getFlipTransform(
@@ -103,7 +185,7 @@ export default function useZoomAnimation(gu: string | null) {
       cancelAnimationFrame(firstFrameId);
       cancelAnimationFrame(secondFrameId);
     };
-  }, [gu]);
+  }, [gu, boxSize]);
 
   return { viewBox, containerRef, svgRef };
 }
