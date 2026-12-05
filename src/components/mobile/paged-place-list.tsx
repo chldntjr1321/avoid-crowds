@@ -168,11 +168,13 @@ export default function PagedPlaceList({
           </Button>
           {/* 쪽이 바뀌면 스크린리더가 알려 준다(aria-live). 눈에는 "1 / 4", 귀에는 "4쪽 중 1쪽"
               ("1 / 4"를 그대로 두면 "1 슬래시 4"처럼 읽힐 수 있음)
-              aria-atomic: 바뀐 숫자 "2"만이 아니라 "4쪽 중 2쪽" 전체를 읽게 */}
+              aria-atomic: 바뀐 숫자 "2"만이 아니라 "4쪽 중 2쪽" 전체를 읽게
+              relative: sr-only(absolute)의 기준을 이 span으로. 없으면 기준이 패널(aside)이 되어
+              스크롤 칸에 잘리지 않고 페이지 밖으로 삐져나가 페이지 전체가 스크롤된다 */}
           <span
             aria-live="polite"
             aria-atomic
-            className="min-w-12 text-center text-[13px] text-muted-foreground tabular-nums"
+            className="relative min-w-12 text-center text-[13px] text-muted-foreground tabular-nums"
           >
             <span aria-hidden>
               {page + 1} / {pages.length}
