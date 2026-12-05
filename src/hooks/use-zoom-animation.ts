@@ -10,8 +10,8 @@ const SEOUL_VIEW_BOX: ViewBox = { x: 0, y: 0, width: 1000, height: 1000 };
 // 화면의 크기가 모바일인지 아닌지를 판별하기 위한 미디어 쿼리 값.
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
-// 모바일에서 보이는 처음 화면: 용산구 기준 1.5배
-const MOBILE_INITIAL_GU = '용산구';
+// 모바일에서 보이는 처음 화면: 중구 기준 1.5배
+const MOBILE_INITIAL_GU = '중구';
 const MOBILE_INITIAL_ZOOM = 1.5;
 // 모바일 패널(MobilePanel)의 반 높이 h-[45%]와 같은 값. 지도는 패널 위 55%에 맞춘다
 const MOBILE_PANEL_RATIO = 0.45;
@@ -27,7 +27,7 @@ function getCenter(viewBox: ViewBox): Point {
   };
 }
 
-// 용산구 bbox의 가운데. 데이터에 없으면 서울 가운데
+// 처음 화면 자치구(MOBILE_INITIAL_GU) bbox의 가운데. 데이터에 없으면 서울 가운데
 const initialBbox = getGuBbox(MOBILE_INITIAL_GU);
 const MOBILE_INITIAL_CENTER: Point = initialBbox
   ? {
@@ -36,14 +36,14 @@ const MOBILE_INITIAL_CENTER: Point = initialBbox
     }
   : getCenter(SEOUL_VIEW_BOX);
 
-// 웹: 자치구 네모에 여백을 더해 상자에 통째로 넣는다
-function getFitViewBox(gu: string | null): ViewBox {
+// 자치구 네모(bbox)에 여백을 더한 범위. 자치구가 없거나 못 찾으면 null
+function getPaddedGuBox(gu: string | null): ViewBox | null {
   if (!gu) {
-    return SEOUL_VIEW_BOX;
+    return null;
   }
   const bbox = getGuBbox(gu);
   if (!bbox) {
-    return SEOUL_VIEW_BOX;
+    return null;
   }
   const [[left, top], [right, bottom]] = bbox;
   const width = right - left;
@@ -56,6 +56,11 @@ function getFitViewBox(gu: string | null): ViewBox {
     width: width + pad * 2,
     height: height + pad * 2,
   };
+}
+
+// 웹: 자치구 범위(없으면 서울 전체)를 상자에 통째로 넣는다
+function getFitViewBox(gu: string | null): ViewBox {
+  return getPaddedGuBox(gu) ?? SEOUL_VIEW_BOX;
 }
 
 // 보여 주고 싶은 범위(viewBox)를 그릴 수 있는 영역(박스)에 잘림 없이 넣으려면 몇 배로 그려야 하는지를 리턴
@@ -87,11 +92,19 @@ function getMobileViewBox(center: Point, zoom: number, box: BoxSize): ViewBox {
 }
 
 function getViewBox(gu: string | null, box: BoxSize | null): ViewBox {
-  // 자치구를 고른 모바일 시점은 다음 작업. 지금은 웹과 같은 방식
-  if (box?.isMobile && !gu) {
+  if (!box?.isMobile) {
+    return getFitViewBox(gu);
+  }
+  const guBox = getPaddedGuBox(gu);
+  if (!guBox) {
     return getMobileViewBox(MOBILE_INITIAL_CENTER, MOBILE_INITIAL_ZOOM, box);
   }
-  return getFitViewBox(gu);
+  // 모바일 자치구: 자치구 범위가 패널 위 공간(가로 전체 × 세로 55%)에 통째로 들어가는 배율
+  const visibleHeight = box.height * (1 - MOBILE_PANEL_RATIO);
+  const zoom =
+    getScale(guBox, box.width, visibleHeight) /
+    getScale(SEOUL_VIEW_BOX, box.width, box.height);
+  return getMobileViewBox(getCenter(guBox), zoom, box);
 }
 
 // 새 viewBox(to)가 적용된 svg를 이전 viewBox(from)처럼 보이게 되돌리는 값
