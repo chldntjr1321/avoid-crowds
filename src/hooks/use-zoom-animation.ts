@@ -8,7 +8,8 @@ type BoxSize = { width: number; height: number; isMobile: boolean };
 const SEOUL_VIEW_BOX: ViewBox = { x: 0, y: 0, width: 1000, height: 1000 };
 
 // 화면의 크기가 모바일인지 아닌지를 판별하기 위한 미디어 쿼리 값.
-const DESKTOP_QUERY = '(min-width: 1024px)';
+// Tailwind의 lg(--breakpoint-lg: 64rem)와 같은 단위로 써야 브라우저 글자 크기를 바꿔도 CSS와 어긋나지 않는다
+const DESKTOP_QUERY = '(min-width: 64rem)';
 
 // 모바일에서 보이는 처음 화면: 중구 기준 1.5배
 const MOBILE_INITIAL_GU = '중구';
@@ -127,7 +128,7 @@ function getFlipTransform(
 }
 
 export default function useZoomAnimation(gu: string | null) {
-  // 서버와 첫 화면에서는 크기를 모르니 null → 웹 방식(서울 전체)으로 그린다
+  // 서버와 첫 화면에서는 크기를 모르니 null → 웹 방식(서울 전체, ?gu=가 있으면 그 자치구)으로 그린다
   const [boxSize, setBoxSize] = useState<BoxSize | null>(null);
   const viewBox = getViewBox(gu, boxSize);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -142,6 +143,10 @@ export default function useZoomAnimation(gu: string | null) {
       return;
     }
     const observer = new ResizeObserver(() => {
+      // 폭이나 높이가 0이면(아직 배치 전, 숨겨진 상태) 0으로 나누게 되니 건너뛴다
+      if (!container.clientWidth || !container.clientHeight) {
+        return;
+      }
       setBoxSize({
         width: container.clientWidth,
         height: container.clientHeight,
@@ -166,11 +171,15 @@ export default function useZoomAnimation(gu: string | null) {
     prevViewBoxRef.current = to;
 
     // 크기만 바뀐 경우(처음 잰 순간, 폰 회전)는 움직이지 않고 바로 바꾼다
-    // 혹시 움직이던 중이었다면 남은 출발점(transform)을 지워 제자리로
+    // 움직이던 중이었다면 transition을 끈 채 transform을 지워 그 자리에서 멈추고,
+    // 다음 프레임에 transition을 되살린다 (켠 채로 지우면 옛 출발점에서 다시 미끄러진다)
     if (prevGuRef.current === gu) {
-      svg.style.transition = '';
+      svg.style.transition = 'none';
       svg.style.transform = '';
-      return;
+      const frameId = requestAnimationFrame(() => {
+        svg.style.transition = '';
+      });
+      return () => cancelAnimationFrame(frameId);
     }
     prevGuRef.current = gu;
 
