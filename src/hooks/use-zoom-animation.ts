@@ -1,5 +1,5 @@
 import districts from '@/data/generated/districts.json';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 type ViewBox = { x: number; y: number; width: number; height: number };
 type Point = { x: number; y: number };
@@ -128,7 +128,8 @@ function getFlipTransform(
 }
 
 export default function useZoomAnimation(gu: string | null) {
-  // 서버와 첫 화면에서는 크기를 모르니 null → 웹 방식(서울 전체, ?gu=가 있으면 그 자치구)으로 그린다
+  // 서버와 첫 렌더에서는 크기를 모르니 null → 웹 방식(서울 전체, ?gu=가 있으면 그 자치구)으로 계산한다
+  // (모바일이면 화면에 보이기 전에 아래 크기 재기가 바로 바꾼다)
   const [boxSize, setBoxSize] = useState<BoxSize | null>(null);
   const viewBox = getViewBox(gu, boxSize);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -136,13 +137,15 @@ export default function useZoomAnimation(gu: string | null) {
   const prevViewBoxRef = useRef(viewBox); // 바뀌기 전 viewBox
   const prevGuRef = useRef(gu); // 바뀌기 전 gu (크기만 바뀐 건지 구분)
 
-  // 상자 크기 재기: 처음 붙을 때 한 번, 그 뒤 크기가 바뀔 때마다(폰 회전, 창 크기 조절)
-  useEffect(() => {
+  // 상자 크기 재기: 화면에 그리기 전에 한 번, 그 뒤 크기가 바뀔 때마다(폰 회전, 창 크기 조절)
+  // useLayoutEffect 안에서 setBoxSize를 부르면 React가 화면에 보여 주기 전에 다시 그린다
+  // → 모바일에서 웹 방식(서울 전체)이 한 프레임도 보이지 않고 처음부터 중구 1.5배로 보인다
+  useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) {
       return;
     }
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       // 폭이나 높이가 0이면(아직 배치 전, 숨겨진 상태) 0으로 나누게 되니 건너뛴다
       if (!container.clientWidth || !container.clientHeight) {
         return;
@@ -152,7 +155,9 @@ export default function useZoomAnimation(gu: string | null) {
         height: container.clientHeight,
         isMobile: !window.matchMedia(DESKTOP_QUERY).matches,
       });
-    });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(container);
 
     return () => observer.disconnect();
