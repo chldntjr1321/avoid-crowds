@@ -54,7 +54,7 @@ export default function MobilePanel() {
       aria-label="혼잡도 정보"
       className={cn(
         'absolute inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-lg border-t border-border-soft bg-card p-2 shadow-panel transition-[height] duration-300 ease-out motion-reduce:transition-none lg:hidden',
-        place ? 'h-[82%]' : 'h-[45%]',
+        place ? 'h-[90%]' : 'h-[45%]',
       )}
     >
       <PanelHeader />
