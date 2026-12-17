@@ -77,7 +77,8 @@ export default function SeoulMap() {
   return (
     <div
       ref={containerRef}
-      className="relative h-full overflow-hidden lg:w-[calc(100%-360px)]"
+      // touch-none: 모바일 지도 위에서는 브라우저 기본 확대·스크롤 대신 d3-zoom이 손가락을 받는다
+      className="relative h-full touch-none overflow-hidden lg:w-[calc(100%-360px)] lg:touch-auto"
     >
       <svg
         ref={svgRef}

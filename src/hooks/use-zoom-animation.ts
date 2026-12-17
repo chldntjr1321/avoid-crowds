@@ -1,9 +1,18 @@
 import districts from '@/data/generated/districts.json';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { select } from 'd3-selection';
+import {
+  zoom,
+  zoomIdentity,
+  type D3ZoomEvent,
+  type ZoomTransform,
+} from 'd3-zoom';
 
 type ViewBox = { x: number; y: number; width: number; height: number };
 type Point = { x: number; y: number };
 type BoxSize = { width: number; height: number; isMobile: boolean };
+// 손가락으로 옮긴 시점. 어느 자치구·상자 크기에서 옮긴 것인지 같이 적어 둔다
+type Gesture = { gu: string | null; box: BoxSize; viewBox: ViewBox };
 
 const SEOUL_VIEW_BOX: ViewBox = { x: 0, y: 0, width: 1000, height: 1000 };
 
@@ -108,6 +117,29 @@ function getViewBox(gu: string | null, box: BoxSize | null): ViewBox {
   return getMobileViewBox(getCenter(guBox), zoom, box);
 }
 
+// d3-zoom 위치(k, x, y) → viewBox
+// d3의 뜻: 지도의 점 u가 화면에서 u × (1배일 때 1칸의 px) × k + (x, y) px 위치에 보인다
+function transformToViewBox(t: ZoomTransform, box: BoxSize): ViewBox {
+  const pxPerUnit = getScale(SEOUL_VIEW_BOX, box.width, box.height) * t.k;
+
+  return {
+    x: -t.x / pxPerUnit,
+    y: -t.y / pxPerUnit,
+    width: box.width / pxPerUnit,
+    height: box.height / pxPerUnit,
+  };
+}
+
+// viewBox → d3-zoom 위치 (위 식을 거꾸로). 모바일 viewBox는 상자와 비율이 같아서 폭만 보면 된다
+function viewBoxToTransform(viewBox: ViewBox, box: BoxSize) {
+  const pxPerUnit = box.width / viewBox.width;
+  const k = pxPerUnit / getScale(SEOUL_VIEW_BOX, box.width, box.height);
+
+  return zoomIdentity
+    .translate(-viewBox.x * pxPerUnit, -viewBox.y * pxPerUnit)
+    .scale(k);
+}
+
 // 새 viewBox(to)가 적용된 svg를 이전 viewBox(from)처럼 보이게 되돌리는 값
 function getFlipTransform(
   from: ViewBox,
@@ -131,7 +163,13 @@ export default function useZoomAnimation(gu: string | null) {
   // 서버와 첫 렌더에서는 크기를 모르니 null → 웹 방식(서울 전체, ?gu=가 있으면 그 자치구)으로 계산한다
   // (모바일이면 화면에 보이기 전에 아래 크기 재기가 바로 바꾼다)
   const [boxSize, setBoxSize] = useState<BoxSize | null>(null);
-  const viewBox = getViewBox(gu, boxSize);
+  const [gesture, setGesture] = useState<Gesture | null>(null);
+  // 손으로 옮긴 시점은 같은 자치구·같은 상자 크기일 때만 쓴다
+  // (자치구를 누르거나 폰을 돌리면 버리고, 주소로 정한 시점으로 돌아간다)
+  const viewBox =
+    gesture && gesture.gu === gu && gesture.box === boxSize
+      ? gesture.viewBox
+      : getViewBox(gu, boxSize);
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const prevViewBoxRef = useRef(viewBox); // 바뀌기 전 viewBox
@@ -150,11 +188,21 @@ export default function useZoomAnimation(gu: string | null) {
       if (!container.clientWidth || !container.clientHeight) {
         return;
       }
-      setBoxSize({
+      const next = {
         width: container.clientWidth,
         height: container.clientHeight,
         isMobile: !window.matchMedia(DESKTOP_QUERY).matches,
-      });
+      };
+      // 값이 같으면 이전 객체를 그대로 둔다
+      // 새 객체로 바꾸면 크기가 그대로여도 손으로 옮긴 시점(gesture.box !== boxSize)이 버려진다
+      setBoxSize((prev) =>
+        prev &&
+        prev.width === next.width &&
+        prev.height === next.height &&
+        prev.isMobile === next.isMobile
+          ? prev
+          : next,
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -173,7 +221,6 @@ export default function useZoomAnimation(gu: string | null) {
 
     const from = prevViewBoxRef.current;
     const to = getViewBox(gu, boxSize);
-    prevViewBoxRef.current = to;
 
     // 크기만 바뀐 경우(처음 잰 순간, 폰 회전)는 움직이지 않고 바로 바꾼다
     // 움직이던 중이었다면 transition을 끈 채 transform을 지워 그 자리에서 멈추고,
@@ -211,6 +258,50 @@ export default function useZoomAnimation(gu: string | null) {
     return () => {
       cancelAnimationFrame(firstFrameId);
       cancelAnimationFrame(secondFrameId);
+    };
+  }, [gu, boxSize]);
+
+  // 그릴 때마다 지금 viewBox를 적어 둔다 (위 애니메이션의 출발점)
+  // 손으로 옮긴 뒤 자치구를 누르면, 옮긴 자리에서부터 확대가 시작된다
+  useLayoutEffect(() => {
+    prevViewBoxRef.current = viewBox;
+  });
+
+  // 모바일: 손가락 끌기·핀치를 d3-zoom으로 받아 viewBox를 옮긴다
+  // 자치구나 상자 크기가 바뀔 때마다 다시 연결하면서, d3가 기억하는 위치를 새 시점으로 맞춘다
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container || !boxSize?.isMobile) {
+      return;
+    }
+
+    const zoomBehavior = zoom<HTMLDivElement, unknown>().on(
+      'zoom',
+      (event: D3ZoomEvent<HTMLDivElement, unknown>) => {
+        // sourceEvent가 없으면 손가락이 아니라 아래 코드가 위치를 알려 준 것 → 무시
+        if (!event.sourceEvent) {
+          return;
+        }
+        setGesture({
+          gu,
+          box: boxSize,
+          viewBox: transformToViewBox(event.transform, boxSize),
+        });
+      },
+    );
+
+    const selection = select(container);
+    // 연결: 휠·마우스·터치 리스너와 __zoom(k, x, y)이 상자에 붙는다. 더블탭 확대는 뗀다
+    selection.call(zoomBehavior).on('dblclick.zoom', null);
+    // d3가 기억하는 위치를 지금 시점(중구 1.5배, 또는 누른 자치구)으로 덮어쓴다
+    selection.call(
+      zoomBehavior.transform,
+      viewBoxToTransform(getViewBox(gu, boxSize), boxSize),
+    );
+
+    // 다시 연결하기 전·웹으로 바뀔 때 d3 리스너를 모두 뗀다
+    return () => {
+      selection.on('.zoom', null);
     };
   }, [gu, boxSize]);
 
