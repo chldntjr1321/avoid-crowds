@@ -34,10 +34,16 @@ const ORDER_CONFIG = {
 interface TopPlacesProps {
   places: Place[];
   order: keyof typeof ORDER_CONFIG; // 'crowded' | 'quiet'
-  onPoint: (place: Place | null) => void; // 줄을 가리키면 그 장소, 벗어나면 null
+  onHover: (place: Place | null) => void; // 마우스를 올리면 그 장소, 치우면 null
+  onFocus: (place: Place | null) => void; // 키보드로 포커스하면 그 장소, 벗어나면 null
 }
 
-export default function TopPlaces({ places, order, onPoint }: TopPlacesProps) {
+export default function TopPlaces({
+  places,
+  order,
+  onHover,
+  onFocus,
+}: TopPlacesProps) {
   const { keyword, keywordClass, sort } = ORDER_CONFIG[order];
   const titleId = `top-${order}-title`; // aria-labelledby용, 두 목록이 겹치지 않게
   const topPlaces = sort(places).slice(0, TOP_COUNT);
@@ -77,10 +83,10 @@ export default function TopPlaces({ places, order, onPoint }: TopPlacesProps) {
             <li key={p.code} className="border-t border-border-soft">
               <Link
                 href={placeHref}
-                onMouseEnter={() => onPoint(p)}
-                onMouseLeave={() => onPoint(null)}
-                onFocus={() => onPoint(p)}
-                onBlur={() => onPoint(null)}
+                onMouseEnter={() => onHover(p)}
+                onMouseLeave={() => onHover(null)}
+                onFocus={() => onFocus(p)}
+                onBlur={() => onFocus(null)}
                 className="group flex min-h-14 items-center gap-2.5 px-2 py-2.5 transition-colors hover:bg-muted focus-visible:bg-muted"
               >
                 <span className="w-4 shrink-0 text-center text-[13px] font-medium text-muted-foreground tabular-nums">
