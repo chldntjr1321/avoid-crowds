@@ -25,6 +25,10 @@ const MOBILE_INITIAL_GU = '중구';
 const MOBILE_INITIAL_ZOOM = 1.5;
 // 모바일 패널(MobilePanel)의 반 높이 h-[45%]와 같은 값. 지도는 패널 위 55%에 맞춘다
 const MOBILE_PANEL_RATIO = 0.45;
+// 손가락으로 바꿀 수 있는 배율 범위: 1배(서울 전체) ~ 8배
+// 자치구를 누르면 최대 4.8배쯤(중랑구, 세로로 긴 폰)까지 확대되므로 그보다 넉넉하게 잡는다
+// (범위 밖 배율에서 손을 대면 d3가 범위 안으로 당겨서 지도가 튄다)
+const MOBILE_SCALE_EXTENT: [number, number] = [1, 8];
 
 function getGuBbox(gu: string) {
   return districts.find((district) => district.name === gu)?.bbox;
@@ -275,9 +279,9 @@ export default function useZoomAnimation(gu: string | null) {
       return;
     }
 
-    const zoomBehavior = zoom<HTMLDivElement, unknown>().on(
-      'zoom',
-      (event: D3ZoomEvent<HTMLDivElement, unknown>) => {
+    const zoomBehavior = zoom<HTMLDivElement, unknown>()
+      .scaleExtent(MOBILE_SCALE_EXTENT)
+      .on('zoom', (event: D3ZoomEvent<HTMLDivElement, unknown>) => {
         // sourceEvent가 없으면 손가락이 아니라 아래 코드가 위치를 알려 준 것 → 무시
         if (!event.sourceEvent) {
           return;
@@ -287,8 +291,7 @@ export default function useZoomAnimation(gu: string | null) {
           box: boxSize,
           viewBox: transformToViewBox(event.transform, boxSize),
         });
-      },
-    );
+      });
 
     const selection = select(container);
     // 연결: 휠·마우스·터치 리스너와 __zoom(k, x, y)이 상자에 붙는다. 더블탭 확대는 뗀다
