@@ -25,6 +25,10 @@ const MOBILE_INITIAL_GU = '중구';
 const MOBILE_INITIAL_ZOOM = 1.5;
 // 모바일 패널(MobilePanel)의 반 높이 h-[45%]와 같은 값. 지도는 패널 위 55%에 맞춘다
 const MOBILE_PANEL_RATIO = 0.45;
+// 손가락으로 바꿀 수 있는 배율 범위: 1배(서울 전체) ~ 8배
+// 자치구를 누르면 최대 4.8배쯤(중랑구, 세로로 긴 폰)까지 확대되므로 그보다 넉넉하게 잡는다
+// (범위 밖 배율에서 손을 대면 d3가 범위 안으로 당겨서 지도가 튄다)
+const MOBILE_SCALE_EXTENT: [number, number] = [1, 8];
 
 function getGuBbox(gu: string) {
   return districts.find((district) => district.name === gu)?.bbox;
@@ -36,6 +40,23 @@ function getCenter(viewBox: ViewBox): Point {
     y: viewBox.y + viewBox.height / 2,
   };
 }
+
+// 25개 자치구 가운데 점을 모두 감싸는 네모 [[왼쪽, 위], [오른쪽, 아래]]
+// 끝 값은 강서구(왼쪽)·강동구(오른쪽)·도봉구(위)·금천구(아래)의 가운데
+const GU_CENTER_BOUNDS = districts.reduce(
+  ([[left, top], [right, bottom]], { bbox }) => {
+    const x = (bbox[0][0] + bbox[1][0]) / 2;
+    const y = (bbox[0][1] + bbox[1][1]) / 2;
+    return [
+      [Math.min(left, x), Math.min(top, y)],
+      [Math.max(right, x), Math.max(bottom, y)],
+    ];
+  },
+  [
+    [Infinity, Infinity],
+    [-Infinity, -Infinity],
+  ],
+);
 
 // 처음 화면 자치구(MOBILE_INITIAL_GU) bbox의 가운데. 데이터에 없으면 서울 가운데
 const initialBbox = getGuBbox(MOBILE_INITIAL_GU);
@@ -138,6 +159,33 @@ function viewBoxToTransform(viewBox: ViewBox, box: BoxSize) {
   return zoomIdentity
     .translate(-viewBox.x * pxPerUnit, -viewBox.y * pxPerUnit)
     .scale(k);
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+// d3가 손가락으로 계산한 위치를 고쳐 주는 함수 (d3-zoom의 constrain)
+// 패널 위 공간의 가운데 지점이 자치구 가운데 네모(GU_CENTER_BOUNDS) 밖으로 나가면, 네모 끝까지만 가도록 되돌린다
+// 처음 화면(중구)·자치구 시점은 가운데가 자치구 가운데라 항상 네모 안 → 손을 대는 순간 튀지 않는다
+function constrainToGuCenters(t: ZoomTransform, box: BoxSize): ZoomTransform {
+  const viewBox = transformToViewBox(t, box);
+  const pxPerUnit = box.width / viewBox.width;
+  const focusY = (box.height * (1 - MOBILE_PANEL_RATIO)) / 2; // px (getMobileViewBox와 같은 지점)
+  const center = {
+    x: viewBox.x + viewBox.width / 2,
+    y: viewBox.y + focusY / pxPerUnit,
+  };
+  const [[left, top], [right, bottom]] = GU_CENTER_BOUNDS;
+  const dx = clamp(center.x, left, right) - center.x;
+  const dy = clamp(center.y, top, bottom) - center.y;
+  if (dx === 0 && dy === 0) {
+    return t;
+  }
+  return viewBoxToTransform(
+    { ...viewBox, x: viewBox.x + dx, y: viewBox.y + dy },
+    box,
+  );
 }
 
 // 새 viewBox(to)가 적용된 svg를 이전 viewBox(from)처럼 보이게 되돌리는 값
@@ -275,9 +323,10 @@ export default function useZoomAnimation(gu: string | null) {
       return;
     }
 
-    const zoomBehavior = zoom<HTMLDivElement, unknown>().on(
-      'zoom',
-      (event: D3ZoomEvent<HTMLDivElement, unknown>) => {
+    const zoomBehavior = zoom<HTMLDivElement, unknown>()
+      .scaleExtent(MOBILE_SCALE_EXTENT)
+      .constrain((t) => constrainToGuCenters(t, boxSize))
+      .on('zoom', (event: D3ZoomEvent<HTMLDivElement, unknown>) => {
         // sourceEvent가 없으면 손가락이 아니라 아래 코드가 위치를 알려 준 것 → 무시
         if (!event.sourceEvent) {
           return;
@@ -287,8 +336,7 @@ export default function useZoomAnimation(gu: string | null) {
           box: boxSize,
           viewBox: transformToViewBox(event.transform, boxSize),
         });
-      },
-    );
+      });
 
     const selection = select(container);
     // 연결: 휠·마우스·터치 리스너와 __zoom(k, x, y)이 상자에 붙는다. 더블탭 확대는 뗀다
