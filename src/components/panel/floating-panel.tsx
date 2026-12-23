@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import PlaceDetail from '@/components/panel/place-detail';
 import { getMapHref } from '@/lib/map-query';
+import { Activity } from 'react';
 
 export default function FloatingPanel() {
   const { data, errorUpdateCount, isFetching, refetch } = usePlaces();
@@ -26,20 +27,30 @@ export default function FloatingPanel() {
           불러오는 중
         </p>
       );
-  } else if (place) {
-    // getValidMapQuery를 통과한 place는 항상 gu가 있음
-    content = selectedPlace ? (
-      <PlaceDetail place={selectedPlace} />
-    ) : (
-      <p className="text-[13px] text-text-secondary" role="alert">
-        정보를 불러오지 못했어요
-      </p>
-    );
-  } else if (gu) {
-    const selectedGuPlaces = data.filter((d) => d.guName === gu);
-    content = <PlaceList places={selectedGuPlaces} />;
   } else {
-    content = <PlaceRanking places={data} />;
+    const selectedGuPlaces = gu ? data.filter((d) => d.guName === gu) : [];
+    // 세 칸의 자리를 고정해 둔다. 장소를 골라도 목록 칸이 같은 자리에 남아야
+    // React가 PlaceList를 같은 컴포넌트로 보고 정렬 상태를 지킨다
+    content = (
+      <>
+        {/* 장소 상세를 보는 동안 목록은 없애지 않고 숨긴다(정렬 상태 유지) */}
+        {gu && (
+          <Activity mode={place ? 'hidden' : 'visible'}>
+            <PlaceList places={selectedGuPlaces} />
+          </Activity>
+        )}
+        {/* getValidMapQuery를 통과한 place는 서울대공원 말고는 항상 gu가 있음 */}
+        {place &&
+          (selectedPlace ? (
+            <PlaceDetail place={selectedPlace} />
+          ) : (
+            <p className="text-[13px] text-text-secondary" role="alert">
+              정보를 불러오지 못했어요
+            </p>
+          ))}
+        {!gu && !place && <PlaceRanking places={data} />}
+      </>
+    );
   }
 
   const backHref = place
