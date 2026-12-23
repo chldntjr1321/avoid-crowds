@@ -18,6 +18,7 @@ MVP 마감 **2026-11-08**, 지원 마감 **2026-11-30** (그 사이 측정·개�
 | `docs/07-schedule-and-measurement.md` | 일정, 측정 계획, 아직 확인할 것 |
 | `docs/design/` | 확정 화면 도안(웹 `web/`, 모바일 `mobile/`, 디자인 시스템 `system/`). PNG(모양 보기)와 HTML(정확한 크기 값). 화면 작업 전에 해당 PNG를 먼저 본다 |
 | `docs/design/tokens.md` | 색 토큰(primitive → semantic), 글꼴, 모서리, `globals.css`에 넣을 코드. 색은 hex 대신 여기 이름으로 쓴다 |
+| `docs/qa/` | TC 목록(`test-cases.md`)과 테스트 실행 기록(`test-runs.md`). TC 작성·실행·결과 기록 규칙은 각 파일 맨 위 |
 
 ## 나와 일하는 방식 (가장 중요)
 
